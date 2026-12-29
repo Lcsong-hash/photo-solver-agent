@@ -92,15 +92,29 @@ def delete_messages(thread_id: str, user_id: int) -> int:
 
 
 def get_latest_answer(thread_id: str, user_id: int) -> dict[str, Any] | None:
-    """取该会话最近一条非空的 assistant 回复（收藏工具用它作为题目解析）。"""
+    """取该会话最近一条「题目解析」回复（收藏工具用它作为题目解析）。
+
+    优先认结构化解题回复（包含「题目识别」标题），避免把「已加入收藏」「收藏列表为空」
+    这类管理类短回复误当成题目解析；确实没有结构化回复时再退回最近一条非空 assistant 消息。
+    """
     with db_session() as conn:
         row = conn.execute(
             """SELECT id, content, created_at
                FROM messages
-               WHERE thread_id = ? AND user_id = ? AND role = 'assistant' AND TRIM(content) != ''
+               WHERE thread_id = ? AND user_id = ? AND role = 'assistant'
+                 AND TRIM(content) != '' AND content LIKE '%题目识别%'
                ORDER BY id DESC LIMIT 1""",
             (thread_id, user_id),
         ).fetchone()
+        if row is None:
+            row = conn.execute(
+                """SELECT id, content, created_at
+                   FROM messages
+                   WHERE thread_id = ? AND user_id = ? AND role = 'assistant'
+                     AND TRIM(content) != ''
+                   ORDER BY id DESC LIMIT 1""",
+                (thread_id, user_id),
+            ).fetchone()
     return dict(row) if row else None
 
 

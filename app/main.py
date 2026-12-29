@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api.v1 import auth, chat, oss
+from app.api.v1 import auth, chat, favorites, oss
 from app.common.logger import logger, setup_logging
 from app.db.database import check_db_connection, init_db
 
@@ -34,6 +34,7 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(chat.router, prefix="/api/v1", tags=["对话"])
 app.include_router(oss.router, prefix="/api/v1", tags=["图片上传"])
+app.include_router(favorites.router, prefix="/api/v1")
 
 
 @app.get("/api/v1/health", tags=["系统"])
