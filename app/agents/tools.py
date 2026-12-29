@@ -10,6 +10,12 @@
 from langchain_core.tools import tool
 from tavily import TavilyClient
 
+from app.agents.favorite_tools import (
+    add_favorite,
+    clear_favorites,
+    delete_favorite,
+    list_favorites,
+)
 from app.common.config import TAVILY_API_KEY, WEB_SEARCH_MAX_RESULTS
 from app.common.logger import logger
 
@@ -64,4 +70,4 @@ def web_search(query: str) -> str:
 
 def get_agent_tools() -> list:
     """返回挂载到 create_agent 的全部工具。"""
-    return [web_search]
+    return [web_search, add_favorite, list_favorites, delete_favorite, clear_favorites]

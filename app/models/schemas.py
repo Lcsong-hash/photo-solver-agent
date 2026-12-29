@@ -69,3 +69,32 @@ class ClearResult(BaseModel):
 
 # 兼容旧骨架里的命名
 ClearResponse = ClearResult
+
+
+# ---------- 收藏 ----------
+
+
+class FavoriteOut(BaseModel):
+    """一条收藏记录"""
+
+    id: int
+    user_id: int
+    question: str
+    answer: str
+    image_url: Optional[str] = None
+    thread_id: Optional[str] = None
+    created_at: str
+
+
+class FavoriteListResponse(BaseModel):
+    """GET /api/v1/favorites 响应体"""
+
+    favorites: List[FavoriteOut] = Field(default_factory=list)
+    total: int = 0
+
+
+class FavoriteDeleteResult(BaseModel):
+    """DELETE /api/v1/favorites[/{id}] 响应体"""
+
+    ok: bool = True
+    deleted: int = 0
