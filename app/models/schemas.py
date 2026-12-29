@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Any, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -39,3 +39,33 @@ class LoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserInfo
+
+
+# ---------- 对话历史 ----------
+
+
+class ChatMessage(BaseModel):
+    """一条历史消息，role 为 user / assistant"""
+
+    id: int
+    role: Literal["user", "assistant"]
+    content: Any
+    image_url: Optional[str] = None
+    created_at: str
+
+
+class MessagesResponse(BaseModel):
+    """GET /api/v1/chat/messages 响应体"""
+
+    messages: List[ChatMessage] = Field(default_factory=list)
+
+
+class ClearResult(BaseModel):
+    """DELETE /api/v1/chat/messages 响应体"""
+
+    ok: bool = True
+    deleted: int = 0
+
+
+# 兼容旧骨架里的命名
+ClearResponse = ClearResult
