@@ -16,4 +16,4 @@ def setup_logging():
     )
 
 # 创建一个全局的 logger 实例
-logger = logging.getLogger("personal_chief")
+logger = logging.getLogger("photo_solver")
