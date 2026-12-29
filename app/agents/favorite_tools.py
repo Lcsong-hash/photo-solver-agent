@@ -5,6 +5,7 @@
   不把 user_id 作为工具参数暴露给模型，也不依赖前端传参或全局变量。
 """
 
+import re
 from typing import Optional
 
 from langchain_core.runnables import RunnableConfig
@@ -12,6 +13,25 @@ from langchain_core.tools import tool
 
 from app.common.logger import logger
 from app.services import chat_store, favorite_store
+
+
+def _extract_question_from_answer(answer: str) -> str:
+    """从结构化解题回复的「## 题目识别」小节中提取题干，作为图片题的收藏题干。"""
+    match = re.search(r"##\s*题目识别\s*\n(.*?)(?=\n##\s|\Z)", answer, re.S)
+    if not match:
+        return ""
+    text = " ".join(match.group(1).split())
+    if len(text) > 200:
+        text = text[:200] + "..."
+    return text
+
+
+def _is_generic_image_prompt(question: str) -> bool:
+    """判断用户提问是否只是「请识别图片中的题目并给出详细解析」这类默认图片指令。"""
+    question = (question or "").strip()
+    if not question:
+        return True
+    return ("请识别图片" in question or "识别图片中的题目" in question) and len(question) <= 40
 
 
 def _get_context(config: RunnableConfig | None) -> tuple[int | None, str, str]:
@@ -53,6 +73,12 @@ def add_favorite(config: RunnableConfig) -> str:
 
     question = ((question_row or {}).get("content") or "").strip() or "图片题目"
     image_url = (question_row or {}).get("image_url")
+
+    # 图片题的默认提问只是「请识别图片中的题目…」，用解析里的「题目识别」小节作为收藏题干更直观
+    if _is_generic_image_prompt(question):
+        extracted = _extract_question_from_answer(answer)
+        if extracted:
+            question = extracted
 
     saved = favorite_store.add_favorite(
         user_id=user_id,

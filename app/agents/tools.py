@@ -7,6 +7,7 @@
 在 app/agents/favorite_tools.py 中实现，并在 get_agent_tools() 里统一注册。
 """
 
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from tavily import TavilyClient
 
@@ -24,7 +25,7 @@ _tavily_client = TavilyClient(api_key=TAVILY_API_KEY) if TAVILY_API_KEY else Non
 
 
 @tool
-def web_search(query: str) -> str:
+def web_search(query: str, config: RunnableConfig) -> str:
     """联网搜索解题方法、相关知识点或同类例题。
 
     当需要检索某类题目的解题思路、公式定理、题型方法时调用本工具。
@@ -53,6 +54,22 @@ def web_search(query: str) -> str:
             (item.get("title") or "").strip(),
             item.get("url") or "",
         )
+
+    # 把命中的参考资料记录到本轮上下文，供流式输出结束时在「参考来源」中引用
+    turn_state = ((config or {}).get("configurable", {}) or {}).get("turn_state")
+    if isinstance(turn_state, dict) and results:
+        references = turn_state.setdefault("references", [])
+        for item in results:
+            url = (item.get("url") or "").strip()
+            if not url:
+                continue
+            if all(ref.get("url") != url for ref in references):
+                references.append(
+                    {
+                        "title": (item.get("title") or url).strip(),
+                        "url": url,
+                    }
+                )
 
     if not results:
         return f"未搜索到与「{query}」相关的结果。"

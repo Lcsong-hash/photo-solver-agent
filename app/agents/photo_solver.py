@@ -41,6 +41,8 @@ model = init_chat_model(
     model_provider="openai",
     base_url=DASHSCOPE_BASE_URL,
     api_key=DASHSCOPE_API_KEY,
+    # 较低温度：数学推导更稳定，避免长步骤中陷入重复循环，也能更稳定地触发工具调用
+    temperature=0.2,
 )
 
 # ---------------------------------------------------------------------------
@@ -82,6 +84,21 @@ def _chunk_text(chunk: Any) -> str:
                     parts.append(str(block["text"]))
         return "".join(parts)
     return ""
+
+
+def _build_reference_suffix(answer_text: str, references: list[dict[str, str]]) -> str:
+    """根据 web_search 命中的结果生成 Markdown 参考来源列表。"""
+    lines: list[str] = []
+    if "参考来源" in answer_text:
+        lines.append("\n\n**本次联网检索到的参考资料：**\n\n")
+    else:
+        lines.append("\n\n## 参考来源\n\n")
+    for index, ref in enumerate(references[:5], 1):
+        title = (ref.get("title") or ref.get("url") or "").replace("[", "(").replace("]", ")")
+        url = ref.get("url") or ""
+        if url:
+            lines.append(f"{index}. [{title}]({url})\n")
+    return "".join(lines)
 
 
 def _build_user_message(message: str, image_url: str | None) -> HumanMessage:
@@ -128,8 +145,9 @@ def stream_chat(
         message[:80],
     )
 
-    # 本轮生成状态：流式过程中实时更新，收藏工具在同一轮内也能拿到当前解析
-    turn_state: dict[str, str] = {"answer": ""}
+    # 本轮生成状态：流式过程中实时更新，收藏工具在同一轮内也能拿到当前解析；
+    # references 由 web_search 工具写入，用于在回答末尾补全「参考来源」链接
+    turn_state: dict[str, Any] = {"answer": "", "references": []}
 
     # ★ 登录用户信息注入 Agent 运行上下文（工具通过 config["configurable"] 读取）
     agent_config = {
@@ -154,6 +172,16 @@ def stream_chat(
                     answer_parts.append(text)
                     turn_state["answer"] = "".join(answer_parts)
                     yield text
+
+        # 若模型没有把 web_search 命中的链接写进正文，由后端在结尾补全「参考来源」
+        references = turn_state.get("references") or []
+        answer_text = "".join(answer_parts)
+        if references and not any(ref["url"] in answer_text for ref in references):
+            suffix = _build_reference_suffix(answer_text, references)
+            if suffix:
+                answer_parts.append(suffix)
+                turn_state["answer"] = "".join(answer_parts)
+                yield suffix
     except GeneratorExit:
         # 用户点击「停止生成」：保存已生成的部分后原样抛出
         logger.info("[chat] 客户端中断生成 thread_id=%s", thread_id)
